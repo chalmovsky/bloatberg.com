@@ -1205,3 +1205,28 @@ button.share-btn { background: none; font: inherit; color: var(--text); }
   .shot-promo .btn { padding: 10px 14px; }
 }
 button.share-btn.share-shot { font: 600 12.5px/1 var(--sans); }
+
+/* ---------- Archive ---------- */
+.archive { padding-top: 36px; padding-bottom: 64px; }
+.archive .stream-head { border-bottom: 0; padding-bottom: 0; margin-bottom: 28px; }
+.archive-month { margin-bottom: 36px; max-width: 880px; }
+.archive-month-h {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  font: 700 12px/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase;
+  border-top: 2px solid var(--rule-strong); padding-top: 10px; margin-bottom: 6px;
+}
+.archive-count { font-weight: 500; letter-spacing: .04em; color: var(--muted); text-transform: none; font-size: 13px; }
+.archive-list { list-style: none; margin: 0; padding: 0; max-width: 880px; }
+.archive-item {
+  display: grid; grid-template-columns: 64px 104px minmax(0, 1fr); gap: 4px 16px; align-items: baseline;
+  padding: 12px 0; border-bottom: 1px solid var(--rule);
+}
+.archive-date { font: 500 13px/1.3 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+.archive-sec { white-space: nowrap; }
+.archive-title { font: 600 19px/1.3 var(--serif); letter-spacing: -0.005em; }
+.archive-title:hover { color: var(--accent); }
+@media (max-width: 640px) {
+  .archive-item { grid-template-columns: 56px minmax(0, 1fr); }
+  .archive-sec { grid-column: 2; }
+  .archive-title { grid-column: 2; font-size: 17px; }
+}

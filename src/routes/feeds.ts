@@ -54,7 +54,7 @@ feedRoutes.get('/sitemap.xml', async (c) => {
   const base = c.env.SITE_URL
   const abs = (p: string) => xml(new URL(p, base).toString())
   const stories = await listPublished(c.env.DB, 5000)
-  const fixed = ['/', ...site.sections.map((s) => `/section/${s.slug}`), ...Object.keys(staticPages).map((p) => `/${p}`), '/newsletter', '/tips', '/briefs', '/masthead']
+  const fixed = ['/', ...site.sections.map((s) => `/section/${s.slug}`), ...Object.keys(staticPages).map((p) => `/${p}`), '/newsletter', '/tips', '/briefs', '/archive', '/masthead']
   const urls = [
     ...fixed.map((p) => `  <url><loc>${abs(p)}</loc></url>`),
     ...stories.map((s) => `  <url><loc>${abs(articlePath(s))}</loc><lastmod>${isoDate(s.updated_at)}</lastmod></url>`),

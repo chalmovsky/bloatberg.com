@@ -17,6 +17,7 @@ import { mailServiceName } from '../db/settings'
 import { getByToken, isEmail, normalizeEmail, recentSignupsFromIp, subscribe, unsubscribe } from '../db/subscribers'
 import { Avatar } from '../views/components'
 import { Tips } from '../views/pages/Tips'
+import { Archive } from '../views/pages/Archive'
 import { createPitch, recentFromIp } from '../db/pitches'
 import { ipHash } from '../lib/iphash'
 import { COUNT_HEADER, TTL_HEADER, pageCache } from '../lib/pagecache'
@@ -25,7 +26,7 @@ export const publicRoutes = new Hono<AppEnv>()
 
 // The busiest pages are served from Cloudflare's cache for a minute (src/lib/pagecache.ts).
 const ARTICLE_PATH = '/:yyyy{[0-9]{4}}/:mm{[0-9]{2}}/:dd{[0-9]{2}}/:slug'
-for (const path of ['/', ARTICLE_PATH, '/section/:section', '/briefs', '/author/:slug']) publicRoutes.use(path, pageCache)
+for (const path of ['/', ARTICLE_PATH, '/section/:section', '/briefs', '/archive', '/author/:slug']) publicRoutes.use(path, pageCache)
 
 const siteUrl = (c: { env: AppEnv['Bindings'] }) => c.env.SITE_URL
 
@@ -175,6 +176,8 @@ publicRoutes.get('/search', async (c) => {
     />,
   )
 })
+
+publicRoutes.get('/archive', async (c) => c.html(<Archive siteUrl={siteUrl(c)} stories={await listPublished(c.env.DB, 5000)} />))
 
 publicRoutes.get('/masthead', async (c) => c.html(<Masthead siteUrl={siteUrl(c)} authors={await listAuthors(c.env.DB)} />))
 

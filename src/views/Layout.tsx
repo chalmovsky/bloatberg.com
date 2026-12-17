@@ -327,6 +327,7 @@ function Footer() {
           <nav class="footer-col" aria-label="Formats">
             <p class="footer-h">Formats</p>
             <a href="/briefs">In Brief</a>
+            <a href="/archive">Archive</a>
             <a href="/newsletter">{site.newsletter}</a>
             <a href="/search">Search</a>
             <a href="/feed.xml">RSS</a>
