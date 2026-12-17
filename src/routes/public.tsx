@@ -26,7 +26,7 @@ const siteUrl = (c: { env: AppEnv['Bindings'] }) => c.env.SITE_URL
 publicRoutes.get('/', async (c) => {
   const db = c.env.DB
   const [lead, recent, mostRead, briefs, latest, live] = await Promise.all([
-    getLead(db), listStories(db, 40), listMostRead(db, 6), listBriefs(db, 8), listPublished(db, 12), getActiveLive(db),
+    getLead(db), listStories(db, 40), listMostRead(db, siteUrl(c), 6), listBriefs(db, 8), listPublished(db, 12), getActiveLive(db),
   ])
   if (isCountable(c.req.raw)) {
     c.executionCtx.waitUntil(recordPageView(db, 'home', sourceOf(c.req.raw), nowSeconds()).catch(() => {}))
@@ -83,7 +83,7 @@ publicRoutes.get('/:yyyy{[0-9]{4}}/:mm{[0-9]{2}}/:dd{[0-9]{2}}/:slug', async (c)
   const [related, briefs, mostRead, alert] = await Promise.all([
     listRelated(db, story, story.format === 'story' ? 5 : 4),
     story.format === 'brief' ? listBriefs(db, 5, story.id) : Promise.resolve([]),
-    listMostRead(db, 6),
+    listMostRead(db, siteUrl(c), 6),
     getActiveLive(db),
   ])
   // Count the view after the response is sent, so readers never wait on it.
@@ -199,7 +199,7 @@ const SIGNUPS_PER_HOUR = 60
 publicRoutes.get('/newsletter', async (c) =>
   c.html(
     <Newsletter siteUrl={siteUrl(c)} state={c.req.query('subscribed') === '1' ? 'subscribed' : undefined}
-      week={await listMostRead(c.env.DB, 5, 7)} />,
+      week={await listMostRead(c.env.DB, siteUrl(c), 5, 7)} />,
   ),
 )
 

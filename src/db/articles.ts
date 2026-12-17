@@ -123,24 +123,48 @@ export async function getLead(db: D1Database) {
     .first<PublishedStory>()
 }
 
+/** Seconds a "most read" ranking is kept. Every front and article page asks for one. */
+const MOST_READ_TTL = 600
+
 /**
- * "Most read": stories ranked by views over the last `days` days (default: today and yesterday).
- * With little or no traffic, featured and newer stories fill the remaining places.
+ * Article ids ranked by views since `since`, kept in Cloudflare's cache (per data centre) for MOST_READ_TTL.
+ * The subquery goes through the primary key of article_views, so it reads a few rows per article.
  */
-export function listMostRead(db: D1Database, limit = 5, days = 2) {
+async function mostReadIds(db: D1Database, siteUrl: string, limit: number, days: number): Promise<number[]> {
+  const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default
+  const key = new URL(`/_cache/most-read?limit=${limit}&days=${days}`, siteUrl).toString()
+  const hit = await cache?.match(key).catch(() => undefined)
+  if (hit) return hit.json<number[]>()
+
   const since = dayKey(Math.floor(Date.now() / 1000), days - 1)
-  return all<PublishedStory>(
+  const rows = await all<{ id: number }>(
     db
       .prepare(
-        `SELECT ar.*, au.name AS author_name, au.slug AS author_slug, au.bio AS author_bio, au.title AS author_title
-         FROM articles ar JOIN authors au ON au.id = ar.author_id
-         LEFT JOIN (SELECT article_id, SUM(views) AS views FROM article_views WHERE day >= ? GROUP BY article_id) v
-           ON v.article_id = ar.id
-         WHERE ${PUBLISHED} AND ${NOT_BRIEF}
-         ORDER BY COALESCE(v.views, 0) DESC, ar.featured DESC, ar.published_at DESC LIMIT ?`,
+        `SELECT ar.id FROM articles ar WHERE ${PUBLISHED} AND ${NOT_BRIEF}
+         ORDER BY COALESCE((SELECT SUM(v.views) FROM article_views v WHERE v.article_id = ar.id AND v.day >= ?), 0) DESC,
+           ar.featured DESC, ar.published_at DESC LIMIT ?`,
       )
       .bind(since, limit),
   )
+  const ids = rows.map((r) => r.id)
+  if (ids.length) {
+    await cache?.put(key, Response.json(ids, { headers: { 'Cache-Control': `public, max-age=${MOST_READ_TTL}` } })).catch(() => {})
+  }
+  return ids
+}
+
+/**
+ * "Most read": stories ranked by views over the last `days` days (default: today and yesterday).
+ * With little or no traffic, featured and newer stories fill the remaining places.
+ * Only the ranking is cached: the stories are read fresh, so edits and unpublishing show at once.
+ */
+export async function listMostRead(db: D1Database, siteUrl: string, limit = 5, days = 2) {
+  const ids = await mostReadIds(db, siteUrl, limit, days)
+  if (!ids.length) return []
+  const stories = await all<PublishedStory>(
+    db.prepare(`${SELECT_STORY} WHERE ${PUBLISHED} AND ar.id IN (${ids.map(() => '?').join(', ')})`).bind(...ids),
+  )
+  return stories.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
 }
 
 export function listBySection(db: D1Database, section: string, limit = 30) {
