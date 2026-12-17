@@ -116,6 +116,15 @@ The count is written after the response is sent.
 - The local seed includes sample views so the stats pages have data; `bun run db:clear-views:local` removes them.
   The sample is never applied remotely.
 
+## Page cache
+
+The front page, articles, sections, In Brief and author pages are kept in Cloudflare's cache for 60 seconds
+(15 for live coverage that's still running), per data center (`src/lib/pagecache.ts`). A story going viral
+then costs a few database queries a minute instead of several per reader. Views are still counted on every
+visit: each cached page carries what it counts as (`X-Count`), and a cache hit records it. Editors signed in
+through Access always get a fresh page; everyone else sees edits within a minute. The `X-Page-Cache: HIT/MISS`
+response header shows which one you got. The "most read" ranking has its own 10-minute cache (`listMostRead`).
+
 ## Share cards
 
 Each article has a 1200×630 share card (`share_key`): picture + nameplate + kicker + headline, because X no longer
@@ -147,11 +156,31 @@ and Regenerate). Colours are CSS variables in `public/css/site.css`; Random buil
 
 Sign-ups go to the `subscribers` table (email, status, token, terms version, hashed IP for rate limiting; 60 per
 hour per connection, honeypot field). Unsubscribing needs a button press on `/newsletter/unsubscribe?t=…` so
-link scanners can't do it. The owner sees `/admin/subscribers` and can export a CSV for an email service.
-No email is sent by the site. The newsletter is The Weekly Bloat: the five most-read stories of the last 7
-days (`listMostRead(db, 5, 7)`), which `/newsletter` also shows as "This week so far". The legal text is on
-`/privacy#newsletter` and `/terms#newsletter`; bump `NEWSLETTER_TERMS_VERSION` in `src/db/subscribers.ts`
-when the newsletter terms change.
+link scanners can't do it; mail apps' one-click unsubscribe (RFC 8058) POSTs to the same URL. The newsletter is
+The Weekly Bloat: the five most-read stories of the last 7 days (`listMostRead(db, 5, 7)`), which `/newsletter`
+also shows as "This week so far". The legal text is on `/privacy#newsletter` and `/terms#newsletter`; bump
+`NEWSLETTER_TERMS_VERSION` in `src/db/subscribers.ts` when the newsletter terms change.
+
+### Sending
+
+`/admin/newsletter` (owner only) writes and sends issues over **SMTP**, so any email service works; the defaults
+are Resend's (`smtp.resend.com:465`, user `resend`, the API key as password). Cloudflare's own Email Service
+can't be used: it's transactional-only, and on the free plan it only sends to verified addresses.
+
+- `src/lib/smtp.ts`: SMTP client on `cloudflare:sockets` (SSL/TLS or STARTTLS, AUTH PLAIN/LOGIN). Port 25 is blocked.
+- `src/lib/email.ts`: Markdown → inline-styled HTML + plain text. `src/lib/mime.ts`: the MIME message.
+- `src/lib/sender.ts`: the queue. **Send** freezes the email and queues one `newsletter_deliveries` row per
+  subscriber; the first batch (20) goes out in `waitUntil`, then the cron trigger (`* * * * *` in
+  `wrangler.jsonc`, `scheduled` in `src/index.tsx`) sends a batch a minute. Batches are claimed atomically, so
+  runs can't double-send. 4xx replies are retried with backoff (6 tries, about a day); 5xx fail at once. A
+  connection, login or sender problem pauses the whole issue (shown on its page) and retries. A run that dies
+  mid-batch leaves rows that are marked failed ("may or may not have been delivered"), never resent silently.
+- Settings live in the `settings` table (key `mail`). The password is AES-GCM encrypted with a key derived
+  from `IP_HASH_SALT` (`src/lib/secrets.ts`); if that secret changes, enter the password again.
+- Locally: `bun run smtp-sink` starts a fake mail server on `127.0.0.1:2525` that saves each email to
+  `.wrangler/smtp-sink/*.eml`. In Settings use host `127.0.0.1`, port `2525`, security None (only offered in
+  development), no username. Recipients with `+reject` get a 550, `+later` a 451. Run the cron by hand with
+  `wrangler dev --test-scheduled` and `curl "localhost:8787/__scheduled?cron=*+*+*+*+*"`.
 
 ## Reader tips
 

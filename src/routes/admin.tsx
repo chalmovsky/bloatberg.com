@@ -21,6 +21,7 @@ import { RANGES, StatsArticle, StatsOverview, type Kpis, type Range } from '../v
 import { activeSubscribers, deleteSubscriber, listSubscribers, subscriberCounts } from '../db/subscribers'
 import { Subscribers } from '../views/pages/admin/Subscribers'
 import { deletePitch, getPitch, listPitches, pitchCounts, setPitchStatus, toggleVote } from '../db/pitches'
+import { newsletterAdmin } from './admin-newsletter'
 
 type C = Context<AppEnv>
 
@@ -32,6 +33,8 @@ adminRoutes.use('*', async (c, next) => {
   c.header('Cache-Control', 'private, no-store')
   c.header('X-Robots-Tag', 'noindex')
 })
+
+adminRoutes.route('/newsletter', newsletterAdmin)
 
 const canEdit = (author: Author, a: Story) => author.role === 'owner' || a.author_id === author.id
 const msgOf = (c: C) => c.req.query('msg')

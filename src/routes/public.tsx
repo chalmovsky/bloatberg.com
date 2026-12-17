@@ -13,13 +13,19 @@ import { isCountable, recordPageView, recordView, sourceOf } from '../db/views'
 import { nowSeconds } from '../lib/dates'
 import { SectionFront, StreamPage } from '../views/pages/Section'
 import { Masthead, Newsletter, Static, Unsubscribe, staticPages } from '../views/pages/Static'
+import { mailServiceName } from '../db/settings'
 import { getByToken, isEmail, normalizeEmail, recentSignupsFromIp, subscribe, unsubscribe } from '../db/subscribers'
 import { Avatar } from '../views/components'
 import { Tips } from '../views/pages/Tips'
 import { createPitch, recentFromIp } from '../db/pitches'
 import { ipHash } from '../lib/iphash'
+import { COUNT_HEADER, TTL_HEADER, pageCache } from '../lib/pagecache'
 
 export const publicRoutes = new Hono<AppEnv>()
+
+// The busiest pages are served from Cloudflare's cache for a minute (src/lib/pagecache.ts).
+const ARTICLE_PATH = '/:yyyy{[0-9]{4}}/:mm{[0-9]{2}}/:dd{[0-9]{2}}/:slug'
+for (const path of ['/', ARTICLE_PATH, '/section/:section', '/briefs', '/author/:slug']) publicRoutes.use(path, pageCache)
 
 const siteUrl = (c: { env: AppEnv['Bindings'] }) => c.env.SITE_URL
 
@@ -31,6 +37,7 @@ publicRoutes.get('/', async (c) => {
   if (isCountable(c.req.raw)) {
     c.executionCtx.waitUntil(recordPageView(db, 'home', sourceOf(c.req.raw), nowSeconds()).catch(() => {}))
   }
+  c.header(COUNT_HEADER, 'page:home')
   return c.html(<Home siteUrl={siteUrl(c)} data={buildFront({ lead, recent, mostRead, briefs, latest, live })} />)
 })
 
@@ -74,7 +81,7 @@ function buildFront(x: {
   }
 }
 
-publicRoutes.get('/:yyyy{[0-9]{4}}/:mm{[0-9]{2}}/:dd{[0-9]{2}}/:slug', async (c) => {
+publicRoutes.get(ARTICLE_PATH, async (c) => {
   const story = await getPublishedBySlug(c.env.DB, c.req.param('slug'))
   if (!story) return c.notFound()
   const canonical = articlePath(story)
@@ -90,6 +97,9 @@ publicRoutes.get('/:yyyy{[0-9]{4}}/:mm{[0-9]{2}}/:dd{[0-9]{2}}/:slug', async (c)
   if (isCountable(c.req.raw)) {
     c.executionCtx.waitUntil(recordView(db, story.id, sourceOf(c.req.raw), nowSeconds()).catch(() => {}))
   }
+  c.header(COUNT_HEADER, `article:${story.id}`)
+  // Running live coverage changes by the minute.
+  if (story.format === 'live' && !story.live_ended_at) c.header(TTL_HEADER, '15')
   return c.html(
     <ArticlePage siteUrl={siteUrl(c)} story={story} related={related} briefs={briefs} mostRead={mostRead.filter((s) => s.id !== story.id).slice(0, 5)} alert={alert} />,
   )
@@ -169,7 +179,9 @@ publicRoutes.get('/search', async (c) => {
 publicRoutes.get('/masthead', async (c) => c.html(<Masthead siteUrl={siteUrl(c)} authors={await listAuthors(c.env.DB)} />))
 
 for (const slug of Object.keys(staticPages)) {
-  publicRoutes.get(`/${slug}`, (c) => c.html(<Static siteUrl={siteUrl(c)} slug={slug} />))
+  publicRoutes.get(`/${slug}`, async (c) =>
+    c.html(<Static siteUrl={siteUrl(c)} slug={slug} ctx={slug === 'privacy' ? { mailService: await mailServiceName(c.env.DB) } : {}} />),
+  )
 }
 
 publicRoutes.get('/briefs', async (c) => {
@@ -226,9 +238,12 @@ publicRoutes.get('/newsletter/unsubscribe', async (c) => {
   return c.html(<Unsubscribe siteUrl={siteUrl(c)} token={token} state={state} />)
 })
 
+// Also the target of one-click unsubscribe (RFC 8058): mail apps POST "List-Unsubscribe=One-Click" to the
+// List-Unsubscribe URL from the email's headers, so the token can come in the query string too.
 publicRoutes.post('/newsletter/unsubscribe', async (c) => {
   const form = await c.req.parseBody()
-  const token = typeof form.t === 'string' && /^[a-f0-9]{48}$/.test(form.t) ? form.t : ''
+  const raw = typeof form.t === 'string' ? form.t : (c.req.query('t') ?? '')
+  const token = /^[a-f0-9]{48}$/.test(raw) ? raw : ''
   const sub = token ? await getByToken(c.env.DB, token) : null
   if (sub) await unsubscribe(c.env.DB, token)
   return c.html(<Unsubscribe siteUrl={siteUrl(c)} token="" state={sub ? 'done' : 'unknown'} />, sub ? 200 : 404)

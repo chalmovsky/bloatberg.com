@@ -24,6 +24,8 @@
     }
   ],
   "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "bloatberg-images" }],
+  // Sends newsletters in small batches (src/lib/sender.ts). When nothing is being sent, each run is one quick query.
+  "triggers": { "crons": ["* * * * *"] },
   // OWNER_EMAIL, ACCESS_TEAM_DOMAIN, ACCESS_AUD and IP_HASH_SALT are secrets: `bunx wrangler secret put <NAME>`.
   // Until they're set, /admin answers 403 for everyone.
   "vars": {

@@ -4,7 +4,7 @@
 // change while this Worker is running, so it's looked up once; in development, on every request.
 import type { Bindings } from '../env'
 
-const FILES = ['/css/site.css', '/css/admin.css', '/js/theme.js', '/js/share.js', '/admin/editor.js'] as const
+const FILES = ['/css/site.css', '/css/admin.css', '/js/theme.js', '/js/share.js', '/admin/editor.js', '/admin/newsletter.js'] as const
 type File = (typeof FILES)[number]
 
 const versions = new Map<string, string>()

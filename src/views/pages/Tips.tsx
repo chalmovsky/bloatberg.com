@@ -67,7 +67,7 @@ export function Tips({ siteUrl, state, values = {} }: Props) {
         </form>
 
         <div class="tips-fine">
-          <h2>The deal, in full</h2>
+          <h2>The deal</h2>
           <ul>
             <li><strong>No names, no emails, no credit.</strong> We don’t ask who you are and we won’t say where it came from.</li>
             <li><strong>It’s not yours anymore.</strong> Whatever you send is a gift to the public domain. Anyone can use it, including us.</li>

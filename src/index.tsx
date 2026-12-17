@@ -6,6 +6,8 @@ import { adminRoutes } from './routes/admin'
 import { feedRoutes } from './routes/feeds'
 import { publicRoutes } from './routes/public'
 import { NotFound } from './views/pages/NotFound'
+import { processQueue } from './lib/sender'
+import type { Bindings } from './env'
 
 const app = new Hono<AppEnv>()
 
@@ -47,4 +49,10 @@ app.onError((err, c) => {
   return c.text('Something went wrong. Please try again.', 500)
 })
 
-export default app
+export default {
+  fetch: app.fetch,
+  // Every minute (wrangler.jsonc): sends the next batch of a newsletter, if one is going out. Otherwise one quick query.
+  scheduled(_event, env, ctx) {
+    ctx.waitUntil(processQueue(env))
+  },
+} satisfies ExportedHandler<Bindings>

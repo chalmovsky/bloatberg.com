@@ -3,6 +3,7 @@ import type { Author } from '../../../db/authors'
 import type { Subscriber } from '../../../db/subscribers'
 import { shortDate } from '../../../lib/dates'
 import { AdminLayout, Notice } from '../../AdminLayout'
+import { NewsletterTabs } from './Newsletter'
 
 export function Subscribers({ author, counts, subscribers, msg }: {
   author: Author
@@ -11,20 +12,20 @@ export function Subscribers({ author, counts, subscribers, msg }: {
   msg?: string
 }) {
   return (
-    <AdminLayout title="Subscribers" author={author} active="subscribers">
+    <AdminLayout title="Subscribers" author={author} active="newsletter" script>
       <div class="admin-head">
         <div>
-          <h1>Subscribers</h1>
+          <h1>{site.newsletter}</h1>
           <p class="admin-sub">
             {counts.pending + counts.confirmed} subscribed · {counts.unsubscribed} unsubscribed
           </p>
         </div>
         <a class="btn btn-secondary" href="/admin/subscribers.csv">Download CSV</a>
       </div>
+      <NewsletterTabs active="subscribers" subscribers={counts.pending + counts.confirmed} />
       <Notice msg={msg} />
       <p class="muted subs-note">
-        Sign-ups from the newsletter form. The site doesn’t send email: to send {site.newsletter}, download the CSV
-        and import it into an email service.
+        Sign-ups from the newsletter form. Each issue goes to everyone who’s subscribed when you press Send.
       </p>
       {subscribers.length === 0 ? (
         <p class="empty">No sign-ups yet.</p>

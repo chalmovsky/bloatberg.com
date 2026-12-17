@@ -61,9 +61,21 @@ Each reader's choice is remembered in their browser.
 - **The Weekly Bloat**: the week's five most-read stories, every Friday. `/newsletter` shows "This week so far"
   (top 5 by views over the last 7 days), which is exactly what the email would contain.
 - Readers sign up at `/newsletter`, in the box on the front page, or in the box inside articles.
-- **CMS → Subscribers** (owner only): the list, Download CSV, Delete. Nothing is emailed yet: when you pick an
-  email service, import the CSV and name the service in the privacy policy.
-- Unsubscribe link for each person: `/newsletter/unsubscribe?t=<token>` (the token is in the CSV).
+- **CMS → Newsletter** (owner only) has three tabs:
+  - **Issues**: **New issue** starts one with this week's top 5 already in. Edit the subject, the preview text
+    (the grey line after the subject in inboxes) and the body (Markdown) and watch the email preview update.
+    **This week's top 5** adds the list again at the end. **Send test** emails just you; **Send to N subscribers**
+    sends it for real (it asks first, and can't be unsent).
+  - After sending, the issue's page shows how it went: sent, failed (with the mail server's reason), still to
+    send, skipped. It refreshes itself while sending. **Retry failed** tries the failed ones again; **Stop sending**
+    skips whatever hasn't gone out. "Sent" means the mail service accepted it. Opens and clicks aren't tracked.
+  - **Subscribers**: the list, Download CSV, Delete.
+  - **Settings**: who it's from, and the mail server. Set up for Resend: add your API key as the password and a
+    from address on a verified domain. Any other service with SMTP works too (pick it, or Other). The service name
+    you enter is what the privacy policy says it's sent through.
+- Sending goes out 20 at a time: the first 20 at once, the rest one batch a minute. Temporary refusals (a full
+  daily quota, a busy server) are retried by themselves for about a day.
+- Every email has an unsubscribe link and the headers that put an Unsubscribe button in Gmail and Apple Mail.
 
 ## Joke embeds
 

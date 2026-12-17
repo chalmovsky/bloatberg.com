@@ -7,12 +7,15 @@ import type { Author } from '../db/authors'
 interface Props {
   title: string
   author: Author
-  active?: 'articles' | 'new' | 'pitches' | 'stats' | 'subscribers' | 'profile' | 'authors'
+  active?: 'articles' | 'new' | 'pitches' | 'stats' | 'newsletter' | 'profile' | 'authors'
   children: Child
-  script?: boolean
+  /** true: the article editor script. 'newsletter': the newsletter editor's (plus the shared confirm dialogs). */
+  script?: boolean | 'newsletter'
+  /** Reload the page every N seconds (a newsletter that's still sending). */
+  refresh?: number
 }
 
-export function AdminLayout({ title, author, active, children, script }: Props) {
+export function AdminLayout({ title, author, active, children, script, refresh }: Props) {
   const nav = (key: Props['active'], href: string, label: string) => (
     <a href={href} class={active === key ? 'active' : undefined}>{label}</a>
   )
@@ -28,7 +31,9 @@ export function AdminLayout({ title, author, active, children, script }: Props) 
           <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
           <link rel="stylesheet" href={asset('/css/site.css')} />
           <link rel="stylesheet" href={asset('/css/admin.css')} />
+          {refresh && <meta http-equiv="refresh" content={String(refresh)} />}
           {script && <script src={asset('/admin/editor.js')} defer></script>}
+          {script === 'newsletter' && <script src={asset('/admin/newsletter.js')} defer></script>}
         </head>
         <body class="admin">
           <header class="admin-bar">
@@ -42,7 +47,7 @@ export function AdminLayout({ title, author, active, children, script }: Props) 
                 {nav('new', '/admin/new', 'New article')}
                 {nav('pitches', '/admin/pitches', 'Pitches')}
                 {nav('stats', '/admin/stats', 'Stats')}
-                {author.role === 'owner' && nav('subscribers', '/admin/subscribers', 'Subscribers')}
+                {author.role === 'owner' && nav('newsletter', '/admin/newsletter', 'Newsletter')}
                 {author.role === 'owner' && nav('authors', '/admin/authors', 'Authors')}
               </nav>
               <div class="admin-user">
@@ -59,6 +64,12 @@ export function AdminLayout({ title, author, active, children, script }: Props) 
   )
 }
 
+/** A one-off message with its own text (a test email's result, say). */
+export function Flash({ kind, text }: { kind: 'ok' | 'err'; text?: string }) {
+  if (!text) return null
+  return <div class={`notice notice-${kind}`} role="status">{text}</div>
+}
+
 export function Notice({ msg }: { msg?: string }) {
   const map: Record<string, [string, string]> = {
     saved: ['ok', 'Draft saved.'],
@@ -66,6 +77,16 @@ export function Notice({ msg }: { msg?: string }) {
     published: ['ok', 'Published. The story is live.'],
     unpublished: ['ok', 'Unpublished. The story is back in drafts.'],
     'subscriber-deleted': ['ok', 'Subscriber deleted.'],
+    'issue-saved': ['ok', 'Draft saved.'],
+    'issue-sending': ['ok', 'Sending. This page updates by itself until it’s done.'],
+    'issue-empty': ['err', 'Add a subject and some text before sending.'],
+    'issue-deleted': ['ok', 'Draft deleted.'],
+    'issue-stopped': ['ok', 'Stopped. Nothing more will be sent.'],
+    'not-draft': ['err', 'That issue has already been sent, so it can’t be changed.'],
+    'no-subscribers': ['err', 'There’s nobody to send it to yet.'],
+    'mail-not-ready': ['err', 'Set up the mail server in Settings before sending.'],
+    'retrying': ['ok', 'The failed emails are back in the queue.'],
+    'mail-saved': ['ok', 'Settings saved.'],
     'live-ended': ['ok', 'Live coverage ended. It no longer shows as live; every update stays on the page.'],
     'live-resumed': ['ok', 'Live coverage resumed. Add an update to put it back at the top.'],
     deleted: ['ok', 'Article deleted.'],

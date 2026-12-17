@@ -19,7 +19,13 @@ function StaticPage({ siteUrl, path, title, description, children }: {
   )
 }
 
-export const staticPages: Record<string, { title: string; description: string; body: () => Child }> = {
+/** What a page body can depend on. */
+export interface PageContext {
+  /** The email service the newsletter is sent through, once sending is set up. */
+  mailService?: string
+}
+
+export const staticPages: Record<string, { title: string; description: string; body: (ctx: PageContext) => Child }> = {
   about: {
     title: `About ${site.name}`,
     description: `${site.name} is an independent publication covering technology and the people who build it.`,
@@ -176,13 +182,13 @@ export const staticPages: Record<string, { title: string; description: string; b
 staticPages.privacy = {
   title: 'Privacy Policy',
   description: `How ${site.name} handles the very small amount of information it has about you.`,
-  body: () => (
+  body: ({ mailService }) => (
     <>
       <p class="lede">
         We collect almost nothing about you. This is not a principled stance so much as a lack of interest, but the
         outcome is the same.
       </p>
-      <p>Last updated November 1, 2026. Questions: <a href={`mailto:${site.privacyEmail}`}>{site.privacyEmail}</a>.</p>
+      <p>Last updated December 17, 2026. Questions: <a href={`mailto:${site.privacyEmail}`}>{site.privacyEmail}</a>.</p>
 
       <h2>Reading the site</h2>
       <p>
@@ -202,14 +208,22 @@ staticPages.privacy = {
         unsubscribed. We use it to send {site.newsletter} and nothing else. We don’t sell it or share it with
         advertisers. Unsubscribe with the link in any email, or write to us and we’ll delete your address.
       </p>
+      <p>
+        For each email we send, we keep whether the mail service accepted it, so we know sending worked. We don’t
+        track whether you open it or click anything.
+      </p>
 
-      <h2 id="providers">Cloudflare</h2>
+      <h2 id="providers">Service providers</h2>
       <p>
         {site.name} runs on Cloudflare. Every request passes through Cloudflare’s network, which keeps short-lived
         logs, including IP addresses, under its own{' '}
         <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">privacy policy</a>. Our database and images
-        are stored with Cloudflare too. When the newsletter starts sending, the email service we use will be named
-        here.
+        are stored with Cloudflare too.
+      </p>
+      <p>
+        {mailService
+          ? `${site.newsletter} is sent through ${mailService}, which receives your email address to deliver each issue.`
+          : 'When the newsletter starts sending, the email service we use will be named here.'}
       </p>
     </>
   ),
@@ -310,11 +324,11 @@ export function Masthead({ siteUrl, authors }: { siteUrl: string; authors: Autho
   )
 }
 
-export function Static({ siteUrl, slug }: { siteUrl: string; slug: string }) {
+export function Static({ siteUrl, slug, ctx = {} }: { siteUrl: string; slug: string; ctx?: PageContext }) {
   const page = staticPages[slug]!
   return (
     <StaticPage siteUrl={siteUrl} path={`/${slug}`} title={page.title} description={page.description}>
-      {page.body()}
+      {page.body(ctx)}
     </StaticPage>
   )
 }

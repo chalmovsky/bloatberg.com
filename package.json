@@ -14,7 +14,8 @@
     "setup": "bun install && bun run db:migrate:local && bun run db:seed:local",
     "art": "bun scripts/art.ts",
     "db:clear-views:local": "wrangler d1 execute bloatberg --local --command \"DELETE FROM article_views; DELETE FROM article_sources;\"",
-    "share-cards": "bun scripts/share-cards.ts"
+    "share-cards": "bun scripts/share-cards.ts",
+    "smtp-sink": "bun scripts/smtp-sink.ts"
   },
   "dependencies": {
     "hono": "^4.13.16",
